@@ -458,18 +458,16 @@ impl Calculator {
         }
     }
 
-    /// After `+` and `-` a percentage of what is on the left, after the other
-    /// two operators a hundredth. With nothing on the left there is nothing to take it of.
+    /// After `+` and `-` a percentage of what is on the left; after the other two operators,
+    /// and with nothing on the left, a hundredth.
     fn percent(&mut self) {
         let value = self.operand().value;
         let hundred = self.engine.number("100").expect("a hundred is a number");
-        let result = if self.pending.product.is_some() {
-            value.divide(&hundred)
-        } else if let Some((sum, _)) = &self.pending.sum {
-            sum.multiply(&value)
-                .and_then(|product| product.divide(&hundred))
-        } else {
-            Ok(self.engine.zero())
+        let result = match (&self.pending.product, &self.pending.sum) {
+            (None, Some((sum, _))) => sum
+                .multiply(&value)
+                .and_then(|product| product.divide(&hundred)),
+            _ => value.divide(&hundred),
         };
         self.start_over_after_result();
         match result {
