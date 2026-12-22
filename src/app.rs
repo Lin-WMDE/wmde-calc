@@ -212,11 +212,6 @@ impl cosmic::Application for App {
         Task::none()
     }
 
-    /// The size is fixed, there is nothing to maximize.
-    fn on_fullscreen(&mut self) -> Task {
-        Task::none()
-    }
-
     /// Closes the history that covers the keypad, otherwise clears the calculation.
     fn on_escape(&mut self) -> Task {
         if self.history_open {
