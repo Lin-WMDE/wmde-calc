@@ -16,6 +16,8 @@ license=('GPL-3.0-only')
 depends=('glibc' 'gcc-libs' 'wayland' 'libqalculate')
 optdepends=('wmde-icons-base: WMDE icon theme')
 makedepends=('rust' 'cargo' 'just' 'git' 'wayland' 'clang' 'lld' 'pkgconf' 'gcc')
+# makepkg's LTO flags make GCC emit objects lld cannot read, and the bridge would not link.
+options=('!lto')
 source=("$pkgname::git+https://github.com/Lin-WMDE/wmde-calc.git#branch=wmde")
 sha256sums=('SKIP')
 
