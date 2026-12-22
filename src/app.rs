@@ -108,7 +108,7 @@ impl cosmic::Application for App {
     }
 
     fn init(mut core: Core, (): ()) -> (Self, Task) {
-        core.window.title_bar = TitleBar::Dialog;
+        core.window.title_bar = TitleBar::Normal;
         let (worker, snapshots) = match worker::spawn() {
             Ok((worker, mut snapshots)) => {
                 let stream = cosmic::iced::futures::stream::poll_fn(move |context| {
