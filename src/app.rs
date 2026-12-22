@@ -32,7 +32,10 @@ const MIN_WINDOW: Size = Size::new(280.0, 400.0);
 
 /// From this width on the history stands beside the keypad.
 const WIDE: f32 = 560.0;
-const HISTORY_WIDTH: f32 = 240.0;
+const HISTORY_WIDTH: f32 = 260.0;
+
+/// What the content container of the window keeps at both sides together, at most.
+const WINDOW_PADDING: f32 = 16.0;
 
 /// The row of the memory, as high as a row of a menu.
 const MEMORY_HEIGHT: f32 = 28.0;
@@ -44,6 +47,13 @@ const GAP: u16 = 2;
 /// the keypad does not move when the size changes.
 const RESULT_SIZES: [f32; 4] = [35.0, 29.0, 24.0, 20.0];
 const RESULT_HEIGHT: f32 = 52.0;
+
+/// The same for a result in the history.
+const PAST_SIZES: [f32; 2] = [20.0, 16.0];
+const PAST_HEIGHT: f32 = 30.0;
+
+/// What the scroll bar of the history takes.
+const SCROLL_BAR: f32 = 8.0;
 
 /// Widths in ems of the interface font: a digit, and what separates digits.
 const DIGIT_WIDTH: f32 = 0.6;
@@ -318,8 +328,7 @@ impl App {
         } else {
             0.0
         };
-        // The content container keeps 8 pixels at each side at most.
-        self.width - history - 16.0 - 2.0 * f32::from(spacing.space_xxs)
+        self.width - history - WINDOW_PADDING - 2.0 * f32::from(spacing.space_xxs)
     }
 
     fn display(&self) -> Element<'_, Message> {
@@ -327,7 +336,7 @@ impl App {
         let (text, size) = match &self.shown.result {
             Ok(number) => (
                 number.text.clone(),
-                result_size(&number.text, self.display_width()),
+                fitting(&number.text, self.display_width(), &RESULT_SIZES),
             ),
             Err(fault) => (fault_text(*fault), RESULT_SIZES[RESULT_SIZES.len() - 1]),
         };
@@ -389,8 +398,15 @@ impl App {
             .height(Length::Fill)
             .into();
         }
-        let list =
-            widget::column::with_children(self.shown.history.iter().map(past)).width(Length::Fill);
+        let whole = if self.is_wide() {
+            HISTORY_WIDTH
+        } else {
+            self.width - WINDOW_PADDING
+        };
+        let beside = 2 * spacing.space_xxs + spacing.space_xxxs;
+        let width = whole - f32::from(beside) - SCROLL_BAR;
+        let entries = self.shown.history.iter().map(|entry| past(entry, width));
+        let list = widget::column::with_children(entries).width(Length::Fill);
         let clear = widget::button::standard(fl!("clear-history"))
             .on_press(Message::Menu(Action::ClearHistory));
         widget::column::with_children([
@@ -411,18 +427,20 @@ impl App {
 }
 
 /// One calculation of the history; a click brings it back.
-fn past(past: &Past) -> Element<'_, Message> {
+fn past(past: &Past, width: f32) -> Element<'_, Message> {
     let spacing = theme::spacing();
-    let result = widget::text::title4(past.result.as_str())
+    let result = widget::text(past.result.as_str())
+        .size(fitting(&past.result, width, &PAST_SIZES))
+        .line_height(LineHeight::Absolute(PAST_HEIGHT.into()))
+        .font(cosmic::font::semibold())
         .wrapping(Wrapping::None)
-        .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
         .align_x(Alignment::End)
         .width(Length::Fill);
     widget::button::custom(
         widget::column::with_children([line(&past.line), result.into()]).width(Length::Fill),
     )
     .class(theme::Button::MenuItem)
-    .padding([spacing.space_xxs, spacing.space_xxs])
+    .padding(spacing.space_xxs)
     .width(Length::Fill)
     .on_press(Message::Recall(past.id))
     .into()
@@ -457,8 +475,8 @@ fn centered<'a>(face: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
         .into()
 }
 
-/// The largest size at which the number fits.
-fn result_size(number: &str, width: f32) -> f32 {
+/// The first of `sizes` at which the number fits, the last one when none does.
+fn fitting(number: &str, width: f32, sizes: &[f32]) -> f32 {
     let ems: f32 = number
         .chars()
         .map(|c| {
@@ -469,10 +487,8 @@ fn result_size(number: &str, width: f32) -> f32 {
             }
         })
         .sum();
-    RESULT_SIZES
-        .into_iter()
-        .find(|size| ems * size <= width)
-        .unwrap_or(RESULT_SIZES[RESULT_SIZES.len() - 1])
+    let fits = sizes.iter().find(|size| ems * **size <= width);
+    *fits.or(sizes.last()).unwrap_or(&FUNCTION_SIZE)
 }
 
 fn fault_text(fault: Fault) -> String {
@@ -619,9 +635,19 @@ mod tests {
     #[test]
     fn a_long_result_is_written_smaller() {
         let width = 288.0;
-        assert_eq!(result_size("0", width), 35.0);
-        assert_eq!(result_size("123 456 789", width), 35.0);
-        assert!(result_size("1 234 567 890 123 456", width) < 35.0);
-        assert_eq!(result_size("-1,234567890123456e+10000", width), 20.0);
+        let size = |number: &str, width: f32| fitting(number, width, &RESULT_SIZES);
+        assert_eq!(size("0", width), 35.0);
+        assert_eq!(size("123 456 789", width), 35.0);
+        assert!(size("1 234 567 890 123 456", width) < 35.0);
+        assert_eq!(size("-1,234567890123456e+10000", width), 20.0);
+    }
+
+    /// Without its exponent a number in the history would read as another one.
+    #[test]
+    fn the_longest_result_fits_the_history() {
+        // 21 digits, `e+`, the sign and the separator.
+        let ems = 23.0 * DIGIT_WIDTH + 2.0 * SEPARATOR_WIDTH;
+        let width = HISTORY_WIDTH - 20.0 - SCROLL_BAR;
+        assert!(ems * PAST_SIZES[PAST_SIZES.len() - 1] <= width);
     }
 }
