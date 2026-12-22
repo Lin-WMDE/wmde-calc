@@ -339,7 +339,7 @@ impl App {
             .align_x(Alignment::End)
             .width(Length::Fill);
         widget::column::with_children([line(&self.shown.line), result.into()])
-            .padding([0, spacing.space_xxs])
+            .padding([spacing.space_xxs, spacing.space_xxs, 0, spacing.space_xxs])
             .width(Length::Fill)
             .into()
     }
@@ -356,11 +356,10 @@ impl App {
                 .on_press_maybe(enabled.then_some(Message::Press(key)))
                 .into()
         };
-        let history = widget::button::custom(centered(
-            icon::from_name("document-open-recent-symbolic")
-                .size(SIGN_SIZE)
-                .icon(),
-        ))
+        let history = widget::button::custom(centered(sign(
+            include_bytes!("../res/keys/history.svg"),
+            true,
+        )))
         .class(theme::Button::MenuItem)
         .padding(0)
         .width(Length::Fill)
@@ -564,6 +563,21 @@ fn keypad(shown: &Snapshot) -> Element<'_, Message> {
     .into()
 }
 
+/// A sign takes the colour of the button's text, but not how transparent it is: the renderer
+/// leaves that out. A disabled key has to dim its sign itself.
+fn sign<'a>(svg: &'static [u8], enabled: bool) -> Element<'a, Message> {
+    let opacity = if enabled {
+        1.0
+    } else {
+        let theme = theme::active();
+        theme.cosmic().background(false).component.on_disabled.alpha
+    };
+    icon::icon(icon::from_svg_bytes(svg).symbolic(true))
+        .size(SIGN_SIZE)
+        .opacity(opacity)
+        .into()
+}
+
 fn key<'a>(face: Face<'a>, kind: Kind, press: Option<Key>) -> Element<'a, Message> {
     let face: Element<'a, Message> = match face {
         Face::Text(text) => {
@@ -574,9 +588,7 @@ fn key<'a>(face: Face<'a>, kind: Kind, press: Option<Key>) -> Element<'a, Messag
             }
             .into()
         }
-        Face::Sign(svg) => icon::icon(icon::from_svg_bytes(svg).symbolic(true))
-            .size(SIGN_SIZE)
-            .into(),
+        Face::Sign(svg) => sign(svg, press.is_some()),
     };
     widget::button::custom(centered(face))
         .class(match kind {
