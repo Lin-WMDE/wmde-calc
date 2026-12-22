@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The window: the menu bar, the line of what was entered, the result, the memory keys and
-//! the keypad. The history stands beside them in a wide window and covers the keypad in a
-//! narrow one.
+//! the keypad. The history covers the keypad.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -27,12 +26,8 @@ use crate::{fl, keys};
 /// The basename of `res/fun.wmde.Calculator.desktop` and its `Icon=`.
 pub const APP_ID: &str = "fun.wmde.Calculator";
 
+/// The window has this size and no other.
 const WINDOW: Size = Size::new(320.0, 500.0);
-const MIN_WINDOW: Size = Size::new(280.0, 400.0);
-
-/// From this width on the history stands beside the keypad.
-const WIDE: f32 = 560.0;
-const HISTORY_WIDTH: f32 = 260.0;
 
 /// What the content container of the window keeps at both sides together, at most.
 const WINDOW_PADDING: f32 = 16.0;
@@ -90,11 +85,8 @@ pub struct App {
     /// `None` when the thread could not be started.
     worker: Option<Worker>,
     shown: Snapshot,
-    width: f32,
-    /// The history beside the keypad, when the window is wide enough for it.
-    beside: bool,
-    /// The history over the keypad of a narrow window.
-    over: bool,
+    /// The history over the keypad.
+    history_open: bool,
     menu_keys: HashMap<KeyBind, Action>,
     keys: Vec<(KeyBind, Key)>,
     about: About,
@@ -116,7 +108,7 @@ impl cosmic::Application for App {
     }
 
     fn init(mut core: Core, (): ()) -> (Self, Task) {
-        core.window.title_bar = TitleBar::Normal;
+        core.window.title_bar = TitleBar::Dialog;
         let (worker, snapshots) = match worker::spawn() {
             Ok((worker, mut snapshots)) => {
                 let stream = cosmic::iced::futures::stream::poll_fn(move |context| {
@@ -144,9 +136,7 @@ impl cosmic::Application for App {
                 history: Arc::default(),
                 decimal: ".".to_owned(),
             },
-            width: WINDOW.width,
-            beside: true,
-            over: false,
+            history_open: false,
             menu_keys: menu::key_binds(),
             keys: keys::binds(),
             about: About::default()
@@ -175,7 +165,7 @@ impl cosmic::Application for App {
     fn header_strip(&self) -> Vec<Element<'_, Message>> {
         let state = menu::State {
             number: self.shown.result.is_ok(),
-            history: self.history_shown(),
+            history: self.history_open,
             past: !self.shown.history.is_empty(),
         };
         vec![menu::bar(&self.core, &self.menu_keys, state)]
@@ -214,7 +204,7 @@ impl cosmic::Application for App {
             Message::Pasted(Some(text)) => self.send(Command::Paste(text)),
             Message::Pasted(None) => {}
             Message::Recall(id) => {
-                self.over = false;
+                self.history_open = false;
                 self.send(Command::Recall(id));
             }
             Message::Calculated(snapshot) => self.shown = snapshot,
@@ -222,16 +212,15 @@ impl cosmic::Application for App {
         Task::none()
     }
 
-    fn on_window_resize(&mut self, id: window::Id, width: f32, _height: f32) {
-        if self.core.main_window_id() == Some(id) {
-            self.width = width;
-        }
+    /// The size is fixed, there is nothing to maximize.
+    fn on_fullscreen(&mut self) -> Task {
+        Task::none()
     }
 
     /// Closes the history that covers the keypad, otherwise clears the calculation.
     fn on_escape(&mut self) -> Task {
-        if self.over && !self.is_wide() {
-            self.over = false;
+        if self.history_open {
+            self.history_open = false;
         } else {
             self.send(Command::Press(Key::Clear));
         }
@@ -240,27 +229,16 @@ impl cosmic::Application for App {
 
     fn view(&self) -> Element<'_, Message> {
         let spacing = theme::spacing();
-        let wide = self.is_wide();
-        let below = if self.over && !wide {
+        let below = if self.history_open {
             self.history()
         } else {
             keypad(&self.shown)
         };
-        let calculator = widget::column::with_children([self.display(), self.memory(), below])
+        widget::column::with_children([self.display(), self.memory(), below])
             .spacing(spacing.space_xxs)
             .width(Length::Fill)
-            .height(Length::Fill);
-        if !(wide && self.beside) {
-            return calculator.into();
-        }
-        widget::row::with_children([
-            calculator.into(),
-            widget::container(self.history())
-                .width(Length::Fixed(HISTORY_WIDTH))
-                .into(),
-        ])
-        .spacing(spacing.space_s)
-        .into()
+            .height(Length::Fill)
+            .into()
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -290,18 +268,6 @@ impl App {
         }
     }
 
-    fn is_wide(&self) -> bool {
-        self.width >= WIDE
-    }
-
-    fn history_shown(&self) -> bool {
-        if self.is_wide() {
-            self.beside
-        } else {
-            self.over
-        }
-    }
-
     fn menu_action(&mut self, action: Action) -> Task {
         match action {
             Action::Copy => {
@@ -312,23 +278,11 @@ impl App {
             Action::Paste => {
                 return clipboard::read().map(|text| cosmic::Action::App(Message::Pasted(text)));
             }
-            Action::History if self.is_wide() => self.beside = !self.beside,
-            Action::History => self.over = !self.over,
+            Action::History => self.history_open = !self.history_open,
             Action::ClearHistory => self.send(Command::ClearHistory),
             Action::About => return self.open_about(self.about.clone()),
         }
         Task::none()
-    }
-
-    /// The width the display has.
-    fn display_width(&self) -> f32 {
-        let spacing = theme::spacing();
-        let history = if self.is_wide() && self.beside {
-            HISTORY_WIDTH + f32::from(spacing.space_s)
-        } else {
-            0.0
-        };
-        self.width - history - WINDOW_PADDING - 2.0 * f32::from(spacing.space_xxs)
     }
 
     fn display(&self) -> Element<'_, Message> {
@@ -336,7 +290,11 @@ impl App {
         let (text, size) = match &self.shown.result {
             Ok(number) => (
                 number.text.clone(),
-                fitting(&number.text, self.display_width(), &RESULT_SIZES),
+                fitting(
+                    &number.text,
+                    content_width(2 * spacing.space_xxs),
+                    &RESULT_SIZES,
+                ),
             ),
             Err(fault) => (fault_text(*fault), RESULT_SIZES[RESULT_SIZES.len() - 1]),
         };
@@ -398,13 +356,7 @@ impl App {
             .height(Length::Fill)
             .into();
         }
-        let whole = if self.is_wide() {
-            HISTORY_WIDTH
-        } else {
-            self.width - WINDOW_PADDING
-        };
-        let beside = 2 * spacing.space_xxs + spacing.space_xxxs;
-        let width = whole - f32::from(beside) - SCROLL_BAR;
+        let width = content_width(2 * spacing.space_xxs + spacing.space_xxxs) - SCROLL_BAR;
         let entries = self.shown.history.iter().map(|entry| past(entry, width));
         let list = widget::column::with_children(entries).width(Length::Fill);
         let clear = widget::button::standard(fl!("clear-history"))
@@ -473,6 +425,11 @@ fn centered<'a>(face: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
         }))
         .center(Length::Fill)
         .into()
+}
+
+/// What the window leaves for a line with `padding` at both sides together.
+fn content_width(padding: u16) -> f32 {
+    WINDOW.width - WINDOW_PADDING - f32::from(padding)
 }
 
 /// The first of `sizes` at which the number fits, the last one when none does.
@@ -620,11 +577,11 @@ fn key<'a>(face: Face<'a>, kind: Kind, press: Option<Key>) -> Element<'a, Messag
 }
 
 pub fn run() -> cosmic::iced::Result {
-    let settings = Settings::default().size(WINDOW).size_limits(
-        Limits::NONE
-            .min_width(MIN_WINDOW.width)
-            .min_height(MIN_WINDOW.height),
-    );
+    // Equal limits keep the window out of tiling, a border of no width off the edges.
+    let settings = Settings::default()
+        .size(WINDOW)
+        .size_limits(Limits::new(WINDOW, WINDOW))
+        .resizable(Some(0.0));
     cosmic::app::run::<App>(settings, ())
 }
 
@@ -647,7 +604,7 @@ mod tests {
     fn the_longest_result_fits_the_history() {
         // 21 digits, `e+`, the sign and the separator.
         let ems = 23.0 * DIGIT_WIDTH + 2.0 * SEPARATOR_WIDTH;
-        let width = HISTORY_WIDTH - 20.0 - SCROLL_BAR;
+        let width = content_width(20) - SCROLL_BAR;
         assert!(ems * PAST_SIZES[PAST_SIZES.len() - 1] <= width);
     }
 }
