@@ -14,6 +14,9 @@ pub const DIGITS: usize = 16;
 /// when its digits do not all fit: 1/300 is 0.0033333333333333, 1/3000 is 3.333333333333333e-4.
 const LEADING_ZEROS: usize = 2;
 
+/// The longest text read as a number. Every digit of it would be kept.
+const PASTED: usize = 1000;
+
 /// A decimal number as text: `0.digits * 10^point`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Decimal {
@@ -245,10 +248,13 @@ impl Style {
     }
 
     /// Reads a number written in this locale or with a dot, groups and all. The result is
-    /// what [`Decimal::parse`] reads.
+    /// what [`Decimal::parse`] reads. Several numbers in lines or columns are not one.
     pub fn read(&self, text: &str) -> Option<String> {
+        let text = text.trim();
+        if text.len() > PASTED || text.contains(['\n', '\r', '\t']) {
+            return None;
+        }
         let mut number: String = text
-            .trim()
             .trim_start_matches('+')
             .chars()
             .filter(|c| !c.is_whitespace() && !matches!(c, '\'' | '\u{2019}' | '_'))
@@ -372,6 +378,9 @@ mod tests {
         assert_eq!(uk.read("\u{2212}7").as_deref(), Some("-7"));
         assert_eq!(uk.read("1e+20").as_deref(), Some("1e+20"));
         assert_eq!(uk.read("2+2"), None);
+        assert_eq!(uk.read("2\n3"), None);
+        assert_eq!(uk.read("2\t3"), None);
+        assert_eq!(uk.read(&"1".repeat(PASTED + 1)), None);
         assert_eq!(uk.read("text"), None);
         let en = Style::of("en_US.UTF-8");
         assert_eq!(en.read("1,234").as_deref(), Some("1234"));

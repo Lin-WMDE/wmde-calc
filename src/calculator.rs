@@ -150,7 +150,7 @@ impl Pending {
 }
 
 struct Finished {
-    id: u64,
+    past: Past,
     expression: Expression,
     result: Number,
 }
@@ -169,7 +169,7 @@ pub struct Calculator {
     fault: Option<Fault>,
     memory: Option<Number>,
     history: VecDeque<Finished>,
-    /// The history as the window shows it, written anew when it changes.
+    /// The history as the window shows it.
     past: Arc<Vec<Past>>,
     next_id: u64,
 }
@@ -256,10 +256,10 @@ impl Calculator {
 
     /// Brings a calculation of the history back, as if it had just been finished.
     pub fn recall(&mut self, id: u64) {
-        let Some(past) = self.history.iter().find(|past| past.id == id) else {
+        let Some(finished) = self.history.iter().find(|finished| finished.past.id == id) else {
             return;
         };
-        let (expression, result) = (past.expression.clone(), past.result.clone());
+        let (expression, result) = (finished.expression.clone(), finished.result.clone());
         self.clear();
         self.expression = expression;
         self.current = Current::Result(result);
@@ -503,18 +503,19 @@ impl Calculator {
 
     fn remember(&mut self, result: Number) {
         self.history.truncate(HISTORY - 1);
-        self.history.push_front(Finished {
+        let past = Past {
             id: self.next_id,
+            line: self.expression.write(&self.style),
+            result: self.style.number(&result.text()),
+        };
+        self.next_id += 1;
+        self.history.push_front(Finished {
+            past,
             expression: self.expression.clone(),
             result,
         });
-        self.next_id += 1;
-        let written = |past: &Finished| Past {
-            id: past.id,
-            line: past.expression.write(&self.style),
-            result: self.style.number(&past.result.text()),
-        };
-        self.past = Arc::new(self.history.iter().map(written).collect());
+        let past = self.history.iter().map(|finished| finished.past.clone());
+        self.past = Arc::new(past.collect());
     }
 }
 
