@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Calculator
+Name[uk]=Калькулятор
+Comment=Do arithmetic
+Comment[uk]=Арифметичні обчислення
+Exec=wmde-calc
+Terminal=false
+Type=Application
+StartupNotify=true
+Icon=fun.wmde.Calculator
+Categories=Utility;Calculator;
+Keywords=WMDE;Calculator;Arithmetic;Math;Percent;
+Keywords[uk]=WMDE;Калькулятор;Арифметика;Обчислення;Рахувати;Відсотки;
