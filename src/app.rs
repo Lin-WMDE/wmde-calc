@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use cosmic::app::{Core, Settings, TitleBar};
+use cosmic::app::{Core, Settings, WindowType};
 use cosmic::iced::core::text::{Ellipsize, EllipsizeHeightLimit, LineHeight, Wrapping};
 use cosmic::iced::keyboard::{self, Modifiers, key::Physical};
-use cosmic::iced::{Alignment, Length, Limits, Size, Subscription, clipboard, event, window};
+use cosmic::iced::{Alignment, Length, Size, Subscription, clipboard, event, window};
 use cosmic::prelude::*;
 use cosmic::widget::about::About;
 use cosmic::widget::menu::KeyBind;
@@ -107,8 +107,7 @@ impl cosmic::Application for App {
         &mut self.core
     }
 
-    fn init(mut core: Core, (): ()) -> (Self, Task) {
-        core.window.title_bar = TitleBar::Normal;
+    fn init(core: Core, (): ()) -> (Self, Task) {
         let (worker, snapshots) = match worker::spawn() {
             Ok((worker, mut snapshots)) => {
                 let stream = cosmic::iced::futures::stream::poll_fn(move |context| {
@@ -572,11 +571,7 @@ fn key<'a>(face: Face<'a>, kind: Kind, press: Option<Key>) -> Element<'a, Messag
 }
 
 pub fn run() -> cosmic::iced::Result {
-    // Equal limits keep the window out of tiling, a border of no width off the edges.
-    let settings = Settings::default()
-        .size(WINDOW)
-        .size_limits(Limits::new(WINDOW, WINDOW))
-        .resizable(Some(0.0));
+    let settings = Settings::default().window_type(WindowType::fixed(WINDOW));
     cosmic::app::run::<App>(settings, ())
 }
 
