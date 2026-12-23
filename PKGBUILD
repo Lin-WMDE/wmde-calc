@@ -13,7 +13,8 @@ url="https://wmde.fun"
 license=('GPL-3.0-only')
 # runtime: wayland client (libcosmic winit/wayland). Vulkan is reached through dlopen,
 # so makepkg cannot see it in ldd - the loader and a driver come from wmde-desktop.
-depends=('glibc' 'gcc-libs' 'wayland' 'libqalculate')
+# noto-fonts: the toolkit embeds no fonts, the interface is drawn with Noto Sans.
+depends=('glibc' 'gcc-libs' 'noto-fonts' 'wayland' 'libqalculate')
 optdepends=('wmde-icons-base: WMDE icon theme')
 makedepends=('rust' 'cargo' 'just' 'git' 'wayland' 'clang' 'lld' 'pkgconf' 'gcc')
 # makepkg's LTO flags make GCC emit objects lld cannot read, and the bridge would not link.
