@@ -13,7 +13,8 @@ use cosmic::{Core, Element};
 use crate::app::Message;
 use crate::fl;
 
-/// Narrower than elsewhere in the stack: the window itself is.
+/// The most a menu can take; it is as wide as its longest entry. Less than elsewhere in the
+/// stack, because the window itself is narrower.
 const MENU_WIDTH: u16 = 260;
 
 static MENU_ID: LazyLock<cosmic::widget::Id> =
@@ -25,6 +26,8 @@ pub enum Action {
     Paste,
     History,
     ClearHistory,
+    Repository,
+    ReportProblem,
     About,
 }
 
@@ -81,7 +84,12 @@ pub fn bar<'a>(
         menu::Item::Divider,
         menu::Item::Entry(entry(fl!("clear-history"), Action::ClearHistory).enabled(state.past)),
     ];
-    let help = vec![menu::Item::Entry(entry(fl!("about"), Action::About))];
+    let help = vec![
+        menu::Item::Entry(entry(fl!("repository"), Action::Repository)),
+        menu::Item::Entry(entry(fl!("report-problem"), Action::ReportProblem)),
+        menu::Item::Divider,
+        menu::Item::Entry(entry(fl!("about"), Action::About)),
+    ];
 
     responsive_menu_bar()
         .item_height(ItemHeight::Dynamic(20))

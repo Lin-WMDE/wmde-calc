@@ -11,6 +11,7 @@ copy = Copy
 paste = Paste
 history = History
 clear-history = Clear history
+report-problem = Report a problem
 about = About
 
 history-empty = There is no history yet

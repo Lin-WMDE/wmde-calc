@@ -26,6 +26,11 @@ use crate::{fl, keys};
 /// The basename of `res/fun.wmde.Calculator.desktop` and its `Icon=`.
 pub const APP_ID: &str = "fun.wmde.Calculator";
 
+const REPOSITORY: &str = "https://github.com/Lin-WMDE/wmde-calc";
+
+/// Where problems of every program of the stack are reported.
+const ISSUES: &str = "https://github.com/Lin-WMDE/wmde-desktop/issues";
+
 /// The window has this size and no other.
 const WINDOW: Size = Size::new(320.0, 500.0);
 
@@ -146,13 +151,7 @@ impl cosmic::Application for App {
                 .comments(fl!("comment"))
                 .license("GPL-3.0-only")
                 .license_url("https://spdx.org/licenses/GPL-3.0-only")
-                .links([
-                    (fl!("repository"), "https://github.com/Lin-WMDE/wmde-calc"),
-                    (
-                        fl!("support"),
-                        "https://github.com/Lin-WMDE/wmde-calc/issues",
-                    ),
-                ]),
+                .links([(fl!("repository"), REPOSITORY), (fl!("support"), ISSUES)]),
         };
         let title = match app.core.main_window_id() {
             Some(id) => app.set_window_title(fl!("app-title"), id),
@@ -274,6 +273,8 @@ impl App {
             }
             Action::History => self.history_open = !self.history_open,
             Action::ClearHistory => self.send(Command::ClearHistory),
+            Action::Repository => return open_link(REPOSITORY),
+            Action::ReportProblem => return open_link(ISSUES),
             Action::About => return self.open_about(self.about.clone()),
         }
         Task::none()
@@ -370,6 +371,13 @@ impl App {
         .height(Length::Fill)
         .into()
     }
+}
+
+/// Opens a link the way the About window opens its own.
+fn open_link(url: &str) -> Task {
+    cosmic::task::message(cosmic::Action::Cosmic(cosmic::app::Action::AboutUrl(
+        url.to_owned(),
+    )))
 }
 
 /// One calculation of the history; a click brings it back.

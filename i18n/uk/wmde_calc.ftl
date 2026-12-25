@@ -11,6 +11,7 @@ copy = Копіювати
 paste = Вставити
 history = Журнал
 clear-history = Очистити журнал
+report-problem = Повідомити про помилку
 about = Про програму
 
 history-empty = Журнал порожній
