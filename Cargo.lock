@@ -6449,7 +6449,7 @@ dependencies = [
 
 [[package]]
 name = "wmde-calc"
-version = "1.12.4"
+version = "1.12.5"
 dependencies = [
  "cxx",
  "cxx-build",
